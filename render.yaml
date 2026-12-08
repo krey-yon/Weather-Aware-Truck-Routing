@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: route-weather-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    healthCheckPath: /api/health/
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: "*"
+      - key: CORS_ALLOW_ALL_ORIGINS
+        value: "True"
+      - key: CACHE_URL
+        fromService:
+          type: keyvalue
+          name: route-weather-cache
+          property: connectionString
+  - type: keyvalue
+    name: route-weather-cache
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

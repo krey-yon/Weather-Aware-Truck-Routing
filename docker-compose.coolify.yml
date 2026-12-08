@@ -1,0 +1,46 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    expose:
+      - "8000"
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: "${SERVICE_PASSWORD_64_DJANGO}"
+      ALLOWED_HOSTS: "localhost,${API_HOSTNAME:?}"
+      CORS_ALLOWED_ORIGINS: "${FRONTEND_ORIGINS:?}"
+      CACHE_URL: "redis://cache:6379/0"
+      ORS_API_KEY: "${ORS_API_KEY:-}"
+      MAPBOX_ACCESS_TOKEN: "${MAPBOX_ACCESS_TOKEN:-}"
+    depends_on:
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=5).close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - default
+      - cache
+
+  cache:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - cache-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - cache
+
+networks:
+  cache:
+    internal: true
+
+volumes:
+  cache-data:
