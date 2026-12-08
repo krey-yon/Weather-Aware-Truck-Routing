@@ -395,3 +395,40 @@ class TestVoronoiAndRanking:
         snow_no_travel = evaluate_checkpoint_risk(10.0, 0.0, 3.004, 15000.0)
         assert snow_no_travel.level == RiskLevel.NO_TRAVEL
         assert snow_no_travel.reasons == ["Snow 3.004 in/hr (No Travel)"]
+
+    def test_ranking_follows_brief_order_when_one_route_has_unknown_miles(self) -> None:
+        routes = [
+            {
+                "id": "severe-200",
+                "distance_miles": 300.0,
+                "summary": {
+                    "no_travel_miles": 0.0,
+                    "severe_miles": 200.0,
+                    "high_miles": 0.0,
+                    "unknown_miles": 0.0,
+                    "is_incomplete": False,
+                    "average_risk": 2.0,
+                    "duration_seconds": 18000,
+                    "has_no_travel": False,
+                },
+            },
+            {
+                "id": "unknown-1",
+                "distance_miles": 300.0,
+                "summary": {
+                    "no_travel_miles": 0.0,
+                    "severe_miles": 0.0,
+                    "high_miles": 0.0,
+                    "unknown_miles": 1.0,
+                    "is_incomplete": True,
+                    "average_risk": 0.0,
+                    "duration_seconds": 18000,
+                    "has_no_travel": False,
+                },
+            },
+        ]
+        ranked, rec = rank_routes(routes)
+        assert [r["id"] for r in ranked] == ["unknown-1", "severe-200"]
+        assert ranked[0]["is_recommended"] is False
+        assert rec["recommended_code"] is None
+        assert rec["dispatch_verdict"] == "Verify forecast"

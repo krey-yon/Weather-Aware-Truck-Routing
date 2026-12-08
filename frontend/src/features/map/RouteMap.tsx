@@ -432,7 +432,7 @@ export function RouteMap({
     };
   }, [webglFallback]);
 
-  // Update heatmap frame in memory at 60fps
+  // Update heatmap source in place when scrubbing forecast hours
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || webglFallback) return;

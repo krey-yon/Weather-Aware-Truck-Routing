@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import unicodedata
 from typing import Any
@@ -16,6 +17,9 @@ from routing.services.budget import (
     release_single_flight,
     wait_single_flight,
 )
+
+logger = logging.getLogger(__name__)
+GEOCODE_HTTP_TIMEOUT = httpx.Timeout(3.5, connect=2.0)
 
 US_CITY_FALLBACKS: list[dict[str, Any]] = [
     {"name": "Trenton, NJ", "label": "Trenton, NJ", "subtitle": "Mercer County, New Jersey, US", "place_type": "City", "lng": -74.7429, "lat": 40.2171},
@@ -535,7 +539,7 @@ def geocode_query(query: str, limit: int = 5) -> list[dict[str, Any]]:
         # 1. OpenRouteService Geocode if configured
         if settings.ORS_API_KEY:
             try:
-                with httpx.Client(timeout=8.0) as client:
+                with httpx.Client(timeout=GEOCODE_HTTP_TIMEOUT) as client:
                     resp = client.get(
                         "https://api.openrouteservice.org/geocode/search",
                         params={
@@ -573,7 +577,8 @@ def geocode_query(query: str, limit: int = 5) -> list[dict[str, Any]]:
                                     "lat": round(pair[1], 5),
                                 },
                             )
-            except Exception:
+            except Exception as exc:
+                logger.warning("ORS geocoding lookup failed: %s", type(exc).__name__)
                 results = []
                 seen = set()
 
@@ -582,7 +587,7 @@ def geocode_query(query: str, limit: int = 5) -> list[dict[str, Any]]:
         folded = _fold_accents(search_text)
         if not results and _provider_ready("photon"):
             try:
-                with httpx.Client(timeout=8.0) as client:
+                with httpx.Client(timeout=GEOCODE_HTTP_TIMEOUT) as client:
                     primary_bbox = None if prefer_global else NORTH_AMERICA_BBOX
                     photon_items = _fetch_photon_features(
                         client, search_text, limit, headers, primary_bbox
@@ -602,14 +607,15 @@ def geocode_query(query: str, limit: int = 5) -> list[dict[str, Any]]:
                         photon_items = _fetch_photon_features(client, search_text, limit, headers, None)
                     for item in photon_items:
                         _append_unique(results, seen, item)
-            except Exception:
+            except Exception as exc:
+                logger.warning("Photon geocoding lookup failed: %s", type(exc).__name__)
                 results = []
                 seen = set()
 
         # 3. Nominatim fallback
         if not results and _provider_ready("nominatim"):
             try:
-                with httpx.Client(timeout=8.0) as client:
+                with httpx.Client(timeout=GEOCODE_HTTP_TIMEOUT) as client:
                     primary_cc = None if prefer_global else "us,ca"
                     nom_items = _fetch_nominatim_items(client, search_text, limit, headers, primary_cc)
                     if (
@@ -621,7 +627,8 @@ def geocode_query(query: str, limit: int = 5) -> list[dict[str, Any]]:
                         nom_items = _fetch_nominatim_items(client, search_text, limit, headers, None)
                     for item in nom_items:
                         _append_unique(results, seen, item)
-            except Exception:
+            except Exception as exc:
+                logger.warning("Nominatim geocoding lookup failed: %s", type(exc).__name__)
                 results = []
                 seen = set()
 

@@ -16,8 +16,8 @@ A full-stack **React + Django** dispatch and driver decision-support app that ev
     - `≥ 55 mph` → **No Travel** (any load)
     - `45–54 mph` + `> 30,000 lb` → **No Travel**
     - `35–44 mph` + `> 40,000 lb` → **Severe**
-- **Route Recommendation Ranking**: Ranks routes strictly by `(no_travel_miles, severe_miles, high_miles, avg_risk, duration_seconds)` using Voronoi distance spans across checkpoints.
-- **60fps 0–48h Corridor Weather Heatmap**: Preloads 49 hourly frames (`0..48h`) and updates a WebGL `heatmap` layer in MapLibre GL JS in memory with Play/Pause playback and an interactive scrubber.
+- **Route Recommendation Ranking**: Ranks routes strictly by `(has_no_travel, no_travel_miles, severe_miles, high_miles, average_risk, duration_seconds)` using Voronoi distance spans across checkpoints. Routes with missing (`Unknown`) weather remain sorted in brief order, while recommendation auto-selection requires complete weather coverage.
+- **0–48h Corridor Weather Heatmap**: Preloads 49 hourly frames (`0..48h`) and updates the MapLibre GL JS `heatmap` source in memory with Play/Pause playback and an interactive scrubber.
 - **Demo & Live Modes**: Ships with a deterministic Trenton, NJ → Buffalo, NY winter storm demo corridor (evaluating the exact same geometry sampler & risk engine) and a Live API toggle backed by Photon/Nominatim + OSRM/ORS + Open-Meteo.
 
 ---
@@ -27,19 +27,23 @@ A full-stack **React + Django** dispatch and driver decision-support app that ev
 ```
 route-weather/
 ├── backend/                  # Django 5 + Django REST Framework
-│   ├── config/               # Settings, URL routing, WSGI
+│   ├── config/               # Settings, root URLs, WSGI
 │   └── routing/
-│       ├── risk.py           # Pure Wind/Rain/Snow/Load rules & route ranking
-│       ├── geometry.py       # Haversine sampling, Voronoi segment builder, corridor grid
-│       ├── views.py          # /api/health/, /api/geocode/, /api/routes/analyze/
-│       └── services/         # Geocoding, Directions, Open-Meteo weather batching, Demo engine
+│       ├── api/              # views, serializers, errors, schema, idempotency, urls
+│       │                     # (/api/health/, /api/locations/, /api/route-analyses/)
+│       ├── domain/           # analysis, risk rules, Haversine/Voronoi geometry, validators
+│       └── services/         # geocoding, directions, weather batching, rate budget, demo
 ├── frontend/                 # React 19 + TypeScript + Tailwind CSS + MapLibre GL JS
 │   └── src/
-│       ├── components/       # TopBar, ControlBar, RouteMap, RecommendationBanner,
-│       │                     # RouteComparisonTable, CheckpointDetailPanel
-│       ├── hooks/            # useRouteAnalysis, useForecastPlayer, useGeocodeSearch
-│       └── lib/              # API client, risk tokens, ET datetime formatting
-├── docker-compose.yml        # Full-stack local container orchestration
+│       ├── api/              # Typed HTTP client & TanStack Query keys
+│       ├── domain/           # Types, risk guidance, ET/brief formatting, playback
+│       ├── features/
+│       │   ├── controls/     # ControlBar, LocationCombobox, TopBar
+│       │   ├── map/          # RouteMap, FallbackCorridorMap, CheckpointCard, pickers
+│       │   └── results/      # RouteComparisonTable, CheckpointDetailPanel, skeletons
+│       └── hooks/            # useRouteAnalysis, useForecastPlayer, useGeocodeSearch
+├── docker-compose.yml        # Full-stack local container stack (nginx + Django + Valkey)
+├── docker-compose.coolify.yml
 └── render.yaml               # Render backend deployment blueprint
 ```
 
@@ -100,10 +104,11 @@ cd frontend
 ## Decision Log & Assumptions
 
 - **Weather Units & ETA Matching**: Open-Meteo is requested with `wind_speed_unit=mph` and `precipitation_unit=inch`, and `weather.py` dynamically reads `hourly_units` (`cm`/`mm` → `in/hr`, `km/h`/`m/s` → `mph`) before scoring. Checkpoint ETAs use per-segment OSRM step durations when available (falling back to distance proportion) and match the closest hourly forecast within 90 minutes.
-- **Missing Weather Policy**: Missing or out-of-horizon forecast readings are marked `Unknown` (`unknown_miles`) rather than defaulting to `0.0` (Low). Incomplete routes are shown for inspection but excluded from recommendation eligibility.
-- **Threshold Boundaries & Load Weight**: Load overrides use strict greater-than (`> 30,000 lb` at `45–54 mph`, `> 40,000 lb` at `35–44 mph`). `load_weight_lbs` represents cargo payload used for wind-risk rules, not gross vehicle weight (GVW).
+- **Long-Haul Weather Site Sampling (80-Point Cap)**: To keep requests inside Open-Meteo's per-minute location-call quota on 1,000+ mile trips at 10-mile spacing, `weather.py` samples up to `80` evenly spaced unique sites per analysis (`MAX_WEATHER_LOCATIONS = 80`) and maps intermediate checkpoints to the nearest sampled site, tagging them `Est.` in the UI.
+- **Missing Weather & Ranking Policy**: Missing or out-of-horizon forecast readings are marked `Unknown` (`unknown_miles`) rather than defaulting to `0.0` (Low). Routes sort strictly by `(has_no_travel, no_travel_miles, severe_miles, high_miles, average_risk, duration_seconds)`, while automatic green `"Recommended"` endorsement requires complete forecast coverage so unverified routes are flagged `Verify forecast` instead of being auto-approved.
+- **Threshold Boundaries & Load Weight**: Load overrides use strict greater-than (`> 30,000 lb` at `45–54 mph`, `> 40,000 lb` at `35–44 mph`), and risk classification runs on **unrounded** forecast values before rounding for display. `load_weight_lbs` represents cargo payload used for wind-risk rules, not gross vehicle weight (GVW).
 - **Weather Rule vs. Road Closures**: `No Travel` indicates a weather/load threshold breach from the assignment rubric, not a verified live DOT road-closure feed.
-- **Lane Provenance**: The `Trenton, NJ → Buffalo, NY` and `Champaign, IL → Chicago, IL` preset lanes reflect publicly reported Road King Express shipments (a confirmed Spotter TMS customer) rather than verified Spotter internal shipment telemetry. The `Demo data` mode runs a deterministic synthetic winter-storm scenario through the exact production `geometry.py` and `risk.py` engine.
+- **Preset Corridors**: Built-in preset corridors (`Trenton, NJ → Buffalo, NY` for the winter-storm demo replay and `Champaign, IL → Chicago, IL` for live routing) run through the exact same `geometry.py` sampler and `risk.py` engine.
 
 ---
 

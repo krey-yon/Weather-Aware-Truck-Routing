@@ -341,6 +341,9 @@ export function RouteComparisonTable({
   const hasPartialForecast = routes.some(
     (r) => r.summary.is_incomplete || (r.summary.unknown_miles ?? 0) > 0,
   );
+  const hasEstimatedForecast = routes.some((r) =>
+    r.checkpoints.some((cp) => Boolean(cp.weather_is_estimate)),
+  );
   const ariaSortFor = (col: SortColumn): "ascending" | "descending" | "none" =>
     sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : "none";
 
@@ -869,11 +872,19 @@ export function RouteComparisonTable({
           )}
         </div>
 
-        {hasPartialForecast && routes.length > 0 && (
-          <div className="border-t border-slate-100 bg-slate-50/60 px-3 py-1.5 text-[10.5px] leading-snug text-slate-600">
-            <span className="font-medium text-slate-700">
-              *0 mi* on partial rows counts only measured miles inside the forecast window.
-            </span>
+        {(hasPartialForecast || hasEstimatedForecast) && routes.length > 0 && (
+          <div className="flex flex-col gap-0.5 border-t border-slate-100 bg-slate-50/60 px-3 py-1.5 text-[10.5px] leading-snug text-slate-600">
+            {hasPartialForecast && (
+              <span className="font-medium text-slate-700">
+                *0 mi* on partial rows counts only measured miles inside the forecast window.
+              </span>
+            )}
+            {hasEstimatedForecast && (
+              <span>
+                Long-haul forecasts sample up to 80 weather sites per request; checkpoints tagged{" "}
+                <strong className="font-semibold text-slate-700">Est.</strong> use the nearest sampled site.
+              </span>
+            )}
           </div>
         )}
       </div>

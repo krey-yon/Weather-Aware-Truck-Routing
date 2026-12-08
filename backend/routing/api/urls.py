@@ -11,7 +11,7 @@ urlpatterns = [
     path("locations", geocode_view, name="locations-search-noslash"),
     path("route-analyses/", analyze_routes_view, name="route-analyses"),
     path("route-analyses", analyze_routes_view, name="route-analyses-noslash"),
-    # Backward-compatible aliases (One-Version Rule)
+    # Legacy route aliases kept for existing callers
     path("geocode/", geocode_view, name="geocode"),
     path("geocode", geocode_view, name="geocode-noslash"),
     path("routes/analyze/", analyze_routes_view, name="analyze-routes"),

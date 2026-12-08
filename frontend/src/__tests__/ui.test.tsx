@@ -2046,6 +2046,19 @@ describe("Route Weather UI components", () => {
 
       expect(screen.getByText("Est.")).toBeInTheDocument();
       expect(screen.getByText("Est. forecast")).toBeInTheDocument();
+
+      render(
+        <RouteComparisonTable
+          routes={[estimatedRoute]}
+          selectedRouteId={estimatedRoute.id}
+          originName="Los Angeles, CA"
+          destinationName="Dallas, TX"
+          intervalMiles={10}
+          loading={false}
+          onSelectRoute={vi.fn()}
+        />,
+      );
+      expect(screen.getByText(/sample up to 80 weather sites per request/i)).toBeInTheDocument();
     });
 
     it("keeps the MapPin icon in LocationCombobox input instead of showing a duplicate spinner while searching", () => {

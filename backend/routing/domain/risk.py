@@ -356,17 +356,17 @@ def rank_routes(routes: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dic
             "subheadline": "Adjust origin or destination and calculate again.",
         }
 
-    def sort_key(r: dict[str, Any]) -> tuple[bool, bool, float, float, float, float, float, float]:
+    def sort_key(r: dict[str, Any]) -> tuple[bool, float, float, float, float, float, bool, float]:
         s = r["summary"]
         return (
             bool(s.get("has_no_travel", False)),
-            bool(s.get("is_incomplete", False)),
             round(float(s.get("no_travel_miles", 0.0)), 2),
-            round(float(s.get("unknown_miles", 0.0)), 2),
             round(float(s["severe_miles"]), 2),
             round(float(s["high_miles"]), 2),
             round(float(s["average_risk"]), 4),
             round(float(s["duration_seconds"]), 1),
+            bool(s.get("is_incomplete", False)),
+            round(float(s.get("unknown_miles", 0.0)), 2),
         )
 
     ranked = sorted(routes, key=sort_key)
@@ -380,7 +380,10 @@ def rank_routes(routes: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dic
     fastest = min(fastest_pool, key=lambda r: float(r["summary"]["duration_seconds"]))
     fastest_id = fastest["id"]
 
-    has_eligible = len(eligible) > 0
+    lead_summary = ranked[0]["summary"]
+    has_eligible = not bool(lead_summary.get("has_no_travel", False)) and not bool(
+        lead_summary.get("is_incomplete", False)
+    )
     lead_dur_sec = float(ranked[0]["summary"]["duration_seconds"])
     lead_severe = float(ranked[0]["summary"].get("severe_miles", 0.0))
     lead_high = float(ranked[0]["summary"].get("high_miles", 0.0))

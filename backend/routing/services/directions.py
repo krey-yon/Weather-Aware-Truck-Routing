@@ -296,13 +296,15 @@ def fetch_three_routes(origin: dict[str, Any], dest: dict[str, Any]) -> list[dic
             if settings.ORS_API_KEY:
                 try:
                     routes = _fetch_ors_routes(client, o_pt, d_pt)
-                except Exception:
+                except Exception as exc:
+                    logger.warning("ORS directions failed, falling back: %s", type(exc).__name__)
                     routes = []
 
             if not routes and settings.MAPBOX_ACCESS_TOKEN:
                 try:
                     routes = _fetch_mapbox_routes(client, o_pt, d_pt)
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Mapbox directions failed, falling back: %s", type(exc).__name__)
                     routes = []
 
             if not routes:
@@ -350,7 +352,8 @@ def fetch_three_routes(origin: dict[str, Any], dest: dict[str, Any]) -> list[dic
                                 break
                     except UpstreamRateLimitError:
                         break
-                    except Exception:
+                    except Exception as exc:
+                        logger.warning("OSRM via-waypoint probe failed: %s", type(exc).__name__)
                         continue
         if not routes:
             raise NoRouteError("No drivable truck route exists between these locations.")
