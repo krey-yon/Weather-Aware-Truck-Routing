@@ -153,10 +153,11 @@ def sample_route_checkpoints(
     sample_distances: list[float] = [0.0]
     step = float(max(1, interval_miles))
     cur = step
-    while cur < display_total - 2.0:
+    while cur < display_total - 1e-6:
         sample_distances.append(cur)
         cur += step
-    sample_distances.append(display_total)
+    if display_total - sample_distances[-1] > 1e-6:
+        sample_distances.append(display_total)
 
     scale = geom_total / display_total if display_total > 0 else 1.0
     total_count = len(sample_distances)

@@ -84,6 +84,7 @@ def analyze_live_routes(
             cp_offset += 1
             eta_dt = datetime.fromisoformat(cp["eta_utc"])
             wx = match_weather_at_eta(series, eta_dt)
+            weather_is_estimate = bool(series.get("is_estimate", False))
             if wx.get("missing"):
                 cp.update(
                     {
@@ -92,6 +93,7 @@ def analyze_live_routes(
                         "rain_in_hr": None,
                         "snow_in_hr": None,
                         "temp_f": wx.get("temp_f"),
+                        "weather_is_estimate": weather_is_estimate,
                     }
                 )
                 cp.update(unknown_checkpoint_risk())
@@ -104,11 +106,12 @@ def analyze_live_routes(
                 )
                 cp.update(
                     {
-                        "wind_mph": wx["wind_mph"],
+                        "wind_mph": round(wx["wind_mph"], 1),
                         "wind_dir": wx["wind_dir"],
-                        "rain_in_hr": wx["rain_in_hr"],
-                        "snow_in_hr": wx["snow_in_hr"],
-                        "temp_f": wx["temp_f"],
+                        "rain_in_hr": round(wx["rain_in_hr"], 2),
+                        "snow_in_hr": round(wx["snow_in_hr"], 2),
+                        "temp_f": round(wx["temp_f"], 1) if wx.get("temp_f") is not None else None,
+                        "weather_is_estimate": weather_is_estimate,
                     }
                 )
                 cp.update(risk.to_dict())

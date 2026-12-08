@@ -134,6 +134,27 @@ def classify_load_override(wind_mph: float, load_weight_lbs: float) -> tuple[Ris
     return RiskLevel.LOW, None
 
 
+def _format_wind_reason_value(wind_mph: float) -> str:
+    """Keep enough decimals so rounded display text never crosses a risk boundary."""
+    w = max(0.0, float(wind_mph))
+    rounded_int = round(w)
+    for boundary in (25, 35, 45, 55):
+        if w < boundary <= rounded_int:
+            rounded_1 = round(w, 1)
+            return f"{w:.2f}" if rounded_1 >= boundary else f"{w:.1f}"
+    return f"{w:.0f}"
+
+
+def _format_precip_reason_value(rate: float, thresholds: tuple[float, ...]) -> str:
+    """Keep 3 decimals when 2-decimal rounding would hide a strict boundary crossing."""
+    val = max(0.0, float(rate))
+    rounded_2 = round(val, 2)
+    for boundary in thresholds:
+        if (val > boundary and rounded_2 <= boundary) or (val < boundary <= rounded_2):
+            return f"{val:.3f}"
+    return f"{val:.2f}"
+
+
 def evaluate_checkpoint_risk(
     wind_mph: float,
     rain_in_hr: float,
@@ -153,11 +174,13 @@ def evaluate_checkpoint_risk(
 
     reasons: list[str] = []
     if wind_lvl > RiskLevel.LOW:
-        reasons.append(f"Wind {wind_mph:.0f} mph ({wind_lvl.label})")
+        reasons.append(f"Wind {_format_wind_reason_value(wind_mph)} mph ({wind_lvl.label})")
     if rain_lvl > RiskLevel.LOW:
-        reasons.append(f"Rain {rain_in_hr:.2f} in/hr ({rain_lvl.label})")
+        rain_str = _format_precip_reason_value(rain_in_hr, (0.10, 0.25, 0.50, 1.00))
+        reasons.append(f"Rain {rain_str} in/hr ({rain_lvl.label})")
     if snow_lvl > RiskLevel.LOW:
-        reasons.append(f"Snow {snow_in_hr:.2f} in/hr ({snow_lvl.label})")
+        snow_str = _format_precip_reason_value(snow_in_hr, (0.5, 1.0, 2.0, 3.0))
+        reasons.append(f"Snow {snow_str} in/hr ({snow_lvl.label})")
     if load_reason is not None and load_lvl > wind_lvl:
         reasons.append(load_reason)
     if not reasons:

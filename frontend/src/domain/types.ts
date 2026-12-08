@@ -83,6 +83,7 @@ export interface Checkpoint {
   rain_in_hr: number | null;
   snow_in_hr: number | null;
   temp_f: number | null;
+  weather_is_estimate?: boolean;
   risk_level: RiskSlug;
   risk_label: string;
   risk_score: number | null;

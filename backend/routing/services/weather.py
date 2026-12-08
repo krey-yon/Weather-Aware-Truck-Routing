@@ -108,10 +108,10 @@ def _normalize_open_meteo_entry(entry: dict[str, Any]) -> dict[str, Any]:
             {
                 "time_utc": dt,
                 "missing": False,
-                "wind_mph": round(_convert_wind_to_mph(w_val, wind_unit), 1),
+                "wind_mph": _convert_wind_to_mph(w_val, wind_unit),
                 "wind_dir": degrees_to_compass(wd),
-                "rain_in_hr": round(_convert_precip_to_inches(r_val, rain_unit), 2),
-                "snow_in_hr": round(_convert_precip_to_inches(s_val, snow_unit), 2),
+                "rain_in_hr": _convert_precip_to_inches(r_val, rain_unit),
+                "snow_in_hr": _convert_precip_to_inches(s_val, snow_unit),
                 "temp_f": round(temp, 1) if temp is not None else None,
             }
         )
@@ -225,7 +225,11 @@ def fetch_batched_weather(
         raise WeatherError("Unexpected Open-Meteo coordinate count mismatch.")
     known_sites = [pt for pt, _series in known]
     known_series = [series for _pt, series in known]
-    stored = [known_series[_nearest_site(pt, known_sites)] for pt in unique_points]
+    stored: list[dict[str, Any]] = []
+    for pt in unique_points:
+        nearest_idx = _nearest_site(pt, known_sites)
+        is_estimate = pt != known_sites[nearest_idx]
+        stored.append({**known_series[nearest_idx], "is_estimate": is_estimate})
     cache.set(cache_key, stored, timeout=WEATHER_CACHE_TTL)
     return [stored[idx] for idx in point_mapping]
 
@@ -445,9 +449,9 @@ def build_heatmap_frames(
                     round(pt[1], 4),
                     intensity,
                     int(risk.level),
-                    wx["wind_mph"],
-                    wx["snow_in_hr"],
-                    wx["rain_in_hr"],
+                    round(wx["wind_mph"], 1),
+                    round(wx["snow_in_hr"], 2),
+                    round(wx["rain_in_hr"], 2),
                 ]
             )
         frames.append(

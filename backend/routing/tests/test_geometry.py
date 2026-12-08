@@ -117,3 +117,26 @@ def test_duplicate_interior_checkpoint_labels_get_mileposts() -> None:
     labels = [cp["label"] for cp in cps]
     assert len(labels) == len(set(labels))
     assert any("I-81 / Pottsville (MP " in lbl for lbl in labels)
+
+
+def test_sample_route_checkpoints_preserves_exact_mile_markers() -> None:
+    coords = [[-74.7429, 40.2171], [-75.5, 40.7]]
+    dep = datetime(2026, 12, 8, 11, 0, tzinfo=UTC)
+
+    cps_51 = sample_route_checkpoints(
+        coords,
+        total_duration_seconds=3600,
+        interval_miles=25,
+        departure_dt=dep,
+        reported_distance_miles=51.0,
+    )
+    assert [cp["distance_miles"] for cp in cps_51] == [0.0, 25.0, 50.0, 51.0]
+
+    cps_50 = sample_route_checkpoints(
+        coords,
+        total_duration_seconds=3600,
+        interval_miles=25,
+        departure_dt=dep,
+        reported_distance_miles=50.0,
+    )
+    assert [cp["distance_miles"] for cp in cps_50] == [0.0, 25.0, 50.0]

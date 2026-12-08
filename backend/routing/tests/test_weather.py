@@ -213,3 +213,96 @@ def test_open_meteo_400_returns_concise_error_without_query_url() -> None:
     assert "api.open-meteo.com" not in msg
     assert "latitude=" not in msg
     assert "departure window" in msg.lower()
+
+
+@respx.mock
+def test_scores_unrounded_weather_and_rounds_only_for_display() -> None:
+    from routing.domain.analysis import analyze_live_routes
+
+    dep = datetime(2026, 12, 8, 11, 0, tzinfo=UTC)
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        lats = request.url.params["latitude"].split(",")
+        lngs = request.url.params["longitude"].split(",")
+        entries = []
+        for idx, (lat, lng) in enumerate(zip(lats, lngs, strict=True)):
+            if idx == 0:
+                entries.append(
+                    {
+                        "latitude": float(lat),
+                        "longitude": float(lng),
+                        "hourly_units": {"wind_speed_10m": "mp/h", "rain": "inch", "snowfall": "inch"},
+                        "hourly": {
+                            "time": ["2026-12-08T11:00"],
+                            "wind_speed_10m": [54.96],  # displays 55.0, scores < 55 (Severe for 10k lb)
+                            "wind_direction_10m": [270],
+                            "rain": [0.0],
+                            "snowfall": [0.0],
+                            "temperature_2m": [32.0],
+                        },
+                    }
+                )
+            elif idx == 1:
+                entries.append(
+                    {
+                        "latitude": float(lat),
+                        "longitude": float(lng),
+                        "hourly_units": {"wind_speed_10m": "mp/h", "rain": "inch", "snowfall": "inch"},
+                        "hourly": {
+                            "time": ["2026-12-08T12:00"],
+                            "wind_speed_10m": [10.0],
+                            "wind_direction_10m": [270],
+                            "rain": [1.004],  # displays 1.00, scores > 1.00 (No Travel)
+                            "snowfall": [0.0],
+                            "temperature_2m": [40.0],
+                        },
+                    }
+                )
+            else:
+                entries.append(_hour(float(lat), float(lng)))
+        return httpx.Response(200, json=entries)
+
+    respx.get("https://api.open-meteo.com/v1/forecast").mock(side_effect=respond)
+
+    def fake_routes(_origin: dict, _dest: dict) -> list[dict]:
+        return [
+            {
+                "id": "r1",
+                "distance_miles": 50.0,
+                "duration_seconds": 3600,
+                "coords": [[-74.7429, 40.2171], [-78.8784, 42.8864]],
+            }
+        ]
+
+    result = analyze_live_routes(
+        origin={"name": "Trenton, NJ", "lng": -74.7429, "lat": 40.2171},
+        destination={"name": "Buffalo, NY", "lng": -78.8784, "lat": 42.8864},
+        departure_utc=dep,
+        load_weight_lbs=10000,
+        interval_miles=50,
+        route_fetcher=fake_routes,
+    )
+    cps = result["routes"][0]["checkpoints"]
+    assert cps[0]["wind_mph"] == 55.0
+    assert cps[0]["risk_level"] == "severe"
+    assert cps[1]["rain_in_hr"] == 1.0
+    assert cps[1]["risk_level"] == "no_travel"
+
+
+@respx.mock
+def test_marks_borrowed_forecasts_as_estimates_when_points_exceed_site_cap() -> None:
+    dep = datetime(2026, 12, 8, 11, 0, tzinfo=UTC)
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        lats = request.url.params["latitude"].split(",")
+        lngs = request.url.params["longitude"].split(",")
+        entries = [_hour(float(lat), float(lng)) for lat, lng in zip(lats, lngs, strict=True)]
+        return httpx.Response(200, json=entries)
+
+    respx.get("https://api.open-meteo.com/v1/forecast").mock(side_effect=respond)
+    points = [[-75.0 - idx * 0.01, 40.0 + idx * 0.01] for idx in range(82)]
+    series = fetch_batched_weather(points, dep)
+    assert len(series) == 82
+    assert series[0]["is_estimate"] is False
+    assert series[-1]["is_estimate"] is False
+    assert any(item["is_estimate"] is True for item in series)

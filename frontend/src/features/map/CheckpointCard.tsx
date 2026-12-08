@@ -46,6 +46,14 @@ export function CheckpointCard({ checkpoint, routeCode, onClose }: CheckpointCar
         <div className="checkpoint-card-tags">
           {routeCode && <span className="checkpoint-card-route">{routeCode}</span>}
           <span className="checkpoint-card-risk">{checkpoint.risk_label}</span>
+          {checkpoint.weather_is_estimate && (
+            <span
+              className="checkpoint-source"
+              title="Forecast borrowed from the nearest sampled weather location"
+            >
+              Est. forecast
+            </span>
+          )}
         </div>
         <button
           ref={closeRef}

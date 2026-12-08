@@ -382,3 +382,16 @@ class TestVoronoiAndRanking:
             ]
         )
         assert hwys == "I-78 / I-80 / I-81"
+
+    def test_boundary_reason_text_preserves_decimals_across_thresholds(self) -> None:
+        rain_no_travel = evaluate_checkpoint_risk(10.0, 1.004, 0.0, 15000.0)
+        assert rain_no_travel.level == RiskLevel.NO_TRAVEL
+        assert rain_no_travel.reasons == ["Rain 1.004 in/hr (No Travel)"]
+
+        wind_severe = evaluate_checkpoint_risk(54.96, 0.0, 0.0, 15000.0)
+        assert wind_severe.level == RiskLevel.SEVERE
+        assert wind_severe.reasons == ["Wind 54.96 mph (Severe)"]
+
+        snow_no_travel = evaluate_checkpoint_risk(10.0, 0.0, 3.004, 15000.0)
+        assert snow_no_travel.level == RiskLevel.NO_TRAVEL
+        assert snow_no_travel.reasons == ["Snow 3.004 in/hr (No Travel)"]

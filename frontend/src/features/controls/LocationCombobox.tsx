@@ -319,19 +319,12 @@ export function LocationCombobox({
       </label>
 
       <div className="relative flex items-center">
-        {searching && !verified ? (
-          <Loader2
-            className="pointer-events-none absolute left-2.5 h-4 w-4 animate-spin text-[#1D5FD1]"
-            aria-hidden="true"
-          />
-        ) : (
-          <MapPin
-            className={`pointer-events-none absolute left-2.5 h-4 w-4 ${
-              error ? "text-red-600" : verified ? "text-[#1D5FD1]" : "text-slate-500"
-            }`}
-            aria-hidden="true"
-          />
-        )}
+        <MapPin
+          className={`pointer-events-none absolute left-2.5 h-4 w-4 ${
+            error ? "text-red-600" : verified ? "text-[#1D5FD1]" : "text-slate-500"
+          }`}
+          aria-hidden="true"
+        />
 
         <input
           ref={inputRef}

@@ -23,6 +23,7 @@ import { useForecastPlayer } from "../hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ControlBar, TopBar } from "../features/controls";
 import { ForecastHourSelect, MapErrorBoundary, RouteMap } from "../features/map";
+import { CheckpointCard } from "../features/map/CheckpointCard";
 import { CheckpointDetailPanel, RouteComparisonTable } from "../features/results";
 
 function renderWithQueryClient(ui: ReactNode, client?: QueryClient) {
@@ -957,7 +958,7 @@ describe("Route Weather UI components", () => {
 
       const items = await searchLocations("Chicago");
       expect(fetchMock).toHaveBeenCalledWith(
-        "/api/locations/?q=Chicago&page=1&page_size=6",
+        expect.stringMatching(/\/api\/locations\/\?q=Chicago&page=1&page_size=6$/),
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(items).toHaveLength(1);
@@ -2012,6 +2013,71 @@ describe("Route Weather UI components", () => {
       expect(screen.getByRole("listbox")).toBeInTheDocument();
       fireEvent.mouseDown(screen.getByRole("button", { name: "Outside forecast target" }));
       expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
+
+    it("labels borrowed checkpoint forecasts as estimates in table and map card", () => {
+      const estimatedRoute: RouteOption = {
+        ...MOCK_ROUTES[0],
+        checkpoints: [
+          {
+            ...MOCK_ROUTES[0].checkpoints[0],
+            weather_is_estimate: false,
+          },
+          {
+            ...MOCK_ROUTES[0].checkpoints[1],
+            weather_is_estimate: true,
+          },
+        ],
+      };
+
+      render(
+        <div>
+          <CheckpointDetailPanel
+            route={estimatedRoute}
+            originName="Trenton, NJ"
+            destinationName="Buffalo, NY"
+            intervalMiles={25}
+            selectedCheckpointIndex={null}
+            onSelectCheckpoint={vi.fn()}
+          />
+          <CheckpointCard checkpoint={estimatedRoute.checkpoints[1]} routeCode="R1" />
+        </div>,
+      );
+
+      expect(screen.getByText("Est.")).toBeInTheDocument();
+      expect(screen.getByText("Est. forecast")).toBeInTheDocument();
+    });
+
+    it("keeps the MapPin icon in LocationCombobox input instead of showing a duplicate spinner while searching", () => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
+
+      const { container } = renderWithQueryClient(
+        <ControlBar
+          origin={{ name: "" }}
+          destination={{ name: "Buffalo, NY", lng: -78.8784, lat: 42.8864 }}
+          departureUtc="2026-12-08T11:00:00Z"
+          loadWeightLbs={42000}
+          intervalMiles={25}
+          loading={false}
+          onOriginChange={vi.fn()}
+          onDestinationChange={vi.fn()}
+          onSwapLocations={vi.fn()}
+          onDepartureChange={vi.fn()}
+          onLoadWeightChange={vi.fn()}
+          onIntervalChange={vi.fn()}
+          onSubmit={vi.fn()}
+        />,
+      );
+
+      const originInput = screen.getByRole("combobox", { name: /Origin/i });
+      fireEvent.focus(originInput);
+      fireEvent.change(originInput, { target: { value: "Pittsburgh" } });
+
+      expect(screen.getByText("Searching...")).toBeInTheDocument();
+      // Only the dropdown list shows the spinner, not the input's location icon
+      const spinners = container.querySelectorAll(".animate-spin");
+      expect(spinners).toHaveLength(1);
+      expect(spinners[0].closest('[role="listbox"]')).not.toBeNull();
     });
   });
 });

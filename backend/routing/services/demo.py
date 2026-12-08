@@ -176,11 +176,21 @@ def _synthetic_storm_weather(lng: float, lat: float, hours_ahead: float) -> dict
 
     wind_dir = "WNW" if lng < -76.5 else "NW" if lat < 42.0 else "W"
     return {
-        "wind_mph": round(wind, 1),
+        "wind_mph": wind,
         "wind_dir": wind_dir,
-        "rain_in_hr": round(rain, 2),
-        "snow_in_hr": round(snow, 2),
+        "rain_in_hr": rain,
+        "snow_in_hr": snow,
         "temp_f": round(34.0 - (lat - 40.0) * 4.2 - snow * 1.5, 1),
+    }
+
+
+def _round_demo_weather_for_display(wx: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "wind_mph": round(float(wx["wind_mph"]), 1),
+        "wind_dir": wx["wind_dir"],
+        "rain_in_hr": round(float(wx["rain_in_hr"]), 2),
+        "snow_in_hr": round(float(wx["snow_in_hr"]), 2),
+        "temp_f": wx["temp_f"],
     }
 
 
@@ -282,7 +292,7 @@ def analyze_demo_routes(
                 wx["snow_in_hr"],
                 load_weight_lbs,
             )
-            cp.update(wx)
+            cp.update(_round_demo_weather_for_display(wx))
             cp.update(risk.to_dict())
 
         summary = summarize_route_risk(checkpoints, dist_miles, dur_seconds)
@@ -307,7 +317,7 @@ def analyze_demo_routes(
                     dwx["snow_in_hr"],
                     load_weight_lbs,
                 )
-                dcp.update(dwx)
+                dcp.update(_round_demo_weather_for_display(dwx))
                 dcp.update(drisk.to_dict())
             dense_summary = summarize_route_risk(dense_checkpoints, dist_miles, dur_seconds)
             for key in (

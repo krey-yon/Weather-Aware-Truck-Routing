@@ -494,6 +494,7 @@ export function CheckpointDetailPanel({
                       cp.rain_in_hr !== null && `Rain ${cp.rain_in_hr.toFixed(2)} in/hr`,
                       cp.snow_in_hr !== null && `Snow ${cp.snow_in_hr.toFixed(2)} in/hr`,
                       cp.wind_mph !== null && `Wind ${cp.wind_dir} ${Math.round(cp.wind_mph)} mph`,
+                      cp.weather_is_estimate && "Estimated from nearest sampled point",
                     ]
                       .filter(Boolean)
                       .join(" · ");
@@ -620,6 +621,14 @@ export function CheckpointDetailPanel({
                         <WeatherIcon size={14} className={hasSnow || hasRain ? "text-[#1D5FD1]" : "text-slate-500"} aria-hidden="true" />
                         {!isUnavailable && cp.temp_f !== null && <span className="tabular-nums">{Math.round(cp.temp_f)}°F</span>}
                         {(weatherLabel !== "Temperature" || isUnavailable || cp.temp_f === null) && <span>{weatherLabel}</span>}
+                        {!isUnavailable && cp.weather_is_estimate && (
+                          <span
+                            className="checkpoint-source"
+                            title="Forecast borrowed from the nearest sampled weather location"
+                          >
+                            Est.
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td title={riskGuidance.detail} className={GUIDANCE_TONE_CLASSES[riskGuidance.tone]}>
